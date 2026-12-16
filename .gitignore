@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local environments
+venv/
+env/
+.venv/
+.env
+
+# Local database and uploaded files
+db.sqlite3
+media/
+staticfiles/
+
+# Data backup zips (keep them out of the repository)
+*.zip
+
+# Editor / tool metadata
+.freebuff/
+.DS_Store

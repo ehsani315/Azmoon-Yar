@@ -1,0 +1,246 @@
+﻿{% extends 'base.html' %}
+{% load question_extras %}
+{% block title %}سوالات منتخب | آزمون‌یار{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6" x-data="bookmarksApp()">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-bold text-black">سوالات منتخب</h1>
+      <p class="text-sm text-gray-deep mt-1">مرور سوالات نشان‌شده و ساخت آزمون اختصاصی از آن‌ها</p>
+    </div>
+    <button type="button" @click="modal.open = true; modal.step = 3"
+            {% if not bookmarks %}disabled{% endif %}
+            class="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 h-[44px] rounded-[10px] text-sm font-medium hover:bg-primary/90 transition cursor-pointer disabled:opacity-40">
+      <span>ساخت آزمون از سوالات منتخب (رندوم)</span>
+    </button>
+  </div>
+
+  <div class="flex flex-col lg:flex-row gap-6">
+    <!-- Right Panel (RTL): Filters -->
+    <aside class="w-full lg:w-[290px] shrink-0">
+      <form method="get" class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-3 text-xs">
+        <h2 class="font-bold text-sm text-black pb-1 border-b border-black/5">فیلتر سوالات</h2>
+
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="جستجو در متن سوال..."
+               class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-3 outline-none focus:border-primary">
+
+        <select name="subject" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه دروس</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}" {% if filters.subject == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+
+        <select name="chapter" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه فصل‌ها</option>
+          {% for c in chapters %}
+          <option value="{{ c.id }}" {% if filters.chapter == c.id|stringformat:'s' %}selected{% endif %}>{{ c.subject.name }} - {{ c.name }}</option>
+          {% endfor %}
+        </select>
+
+        <select name="question_type" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه انواع سوال</option>
+          <option value="konkuri" {% if filters.question_type == 'konkuri' %}selected{% endif %}>کنکوری</option>
+          <option value="talifi" {% if filters.question_type == 'talifi' %}selected{% endif %}>تالیفی</option>
+        </select>
+
+        <select name="difficulty" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه سطوح دشواری</option>
+          <option value="easy" {% if filters.difficulty == 'easy' %}selected{% endif %}>آسان</option>
+          <option value="medium" {% if filters.difficulty == 'medium' %}selected{% endif %}>متوسط</option>
+          <option value="hard" {% if filters.difficulty == 'hard' %}selected{% endif %}>سخت</option>
+        </select>
+
+        <select name="degree" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه مقاطع</option>
+          {% for d in degrees %}
+          <option value="{{ d }}" {% if filters.degree == d %}selected{% endif %}>{{ d }}</option>
+          {% endfor %}
+        </select>
+
+        <select name="field" class="h-10 rounded-[8px] bg-natural-white border border-black/10 px-2.5 outline-none">
+          <option value="">همه رشته‌ها</option>
+          {% for f in fields %}
+          <option value="{{ f }}" {% if filters.field == f %}selected{% endif %}>{{ f }}</option>
+          {% endfor %}
+        </select>
+
+        <div class="flex items-center gap-2">
+          <input type="number" name="year_from" value="{{ filters.year_from }}" placeholder="از سال {{ min_year }}" class="w-1/2 h-9 rounded-[8px] bg-natural-white border border-black/10 px-2">
+          <input type="number" name="year_to" value="{{ filters.year_to }}" placeholder="تا سال {{ max_year }}" class="w-1/2 h-9 rounded-[8px] bg-natural-white border border-black/10 px-2">
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 h-10 rounded-[8px] bg-primary text-white font-medium cursor-pointer">اعمال فیلتر</button>
+          <a href="{% url 'bookmarks:list' %}" class="px-3 h-10 rounded-[8px] border border-black/10 flex items-center text-gray-deep">پاک کردن</a>
+        </div>
+      </form>
+    </aside>
+
+    <!-- Left Panel: Bookmarked Questions List -->
+    <div class="flex-1 min-w-0 flex flex-col gap-4">
+      {% for bm in bookmarks %}
+      <div class="bg-white rounded-[16px] p-4 md:p-5 border border-black/5 flex flex-col gap-4" x-data="{ showExp: false, note: `{{ bm.note|escapejs }}` }">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex gap-2 flex-1 min-w-0" {% if bm.question.is_ltr %}dir="ltr"{% endif %}>
+            <div class="font-sans h-[27px] min-w-[27px] px-1.5 shrink-0 bg-natural-white border border-black/10 rounded-full flex items-center justify-center text-xs">{{ forloop.counter }}</div>
+            <p class="text-[15px] text-black math-text {% if bm.question.is_ltr %}font-georgia text-left{% endif %}">{{ bm.question.text|qtext }}</p>
+          </div>
+          <button type="button" @click="removeBookmark({{ bm.question.id }})"
+                  class="px-3 py-1.5 rounded-[8px] bg-error/10 text-error text-xs font-medium cursor-pointer hover:bg-error hover:text-white transition shrink-0">
+            حذف از منتخب
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          {% for choice in bm.question.choices.all %}
+          <div {% if bm.question.is_ltr %}dir="ltr"{% endif %}
+               class="flex items-center gap-2.5 px-3 py-2 rounded-[12px] border {% if choice.is_correct %}bg-success/10 border-success/20{% else %}bg-white border-black/5{% endif %}">
+            <div class="size-[24px] shrink-0 rounded-full border flex items-center justify-center text-xs font-sans {% if choice.is_correct %}bg-success text-white border-success{% else %}bg-natural-white text-black border-black/10{% endif %}">
+              {{ choice.order }}
+            </div>
+            <span class="text-sm text-black math-text {% if bm.question.is_ltr %}font-georgia text-left{% endif %}">{{ choice.text|qtext }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Explanation -->
+        <div>
+          <button type="button" @click="showExp = !showExp"
+                  class="w-full bg-success/10 border border-black/5 flex items-center justify-center gap-2 rounded-[8px] py-2 text-success text-xs font-medium cursor-pointer">
+            <span>دیدن پاسخ تشریحی</span>
+          </button>
+          <div x-show="showExp" x-cloak class="mt-2 p-3 rounded-[10px] bg-natural-white border border-black/5 text-xs leading-6 text-black math-text">
+            {{ bm.question.explanation|default:"پاسخ تشریحی ثبت نشده است."|qtext }}
+          </div>
+        </div>
+
+        <!-- Note -->
+        <div class="flex items-center gap-2">
+          <input type="text" x-model="note" placeholder="یادداشت شخصی برای این سوال..."
+                 class="flex-1 h-9 rounded-[8px] bg-natural-white border border-black/10 px-3 text-xs outline-none">
+          <button type="button" @click="saveNote({{ bm.question.id }}, note)"
+                  class="h-9 px-3 rounded-[8px] bg-primary/10 text-primary text-xs font-medium cursor-pointer hover:bg-primary hover:text-white transition">
+            ذخیره یادداشت
+          </button>
+        </div>
+
+        <!-- Tag Badges -->
+        <div class="border-t border-black/5 pt-3 flex items-center gap-1.5 flex-wrap">
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">نوع: {{ bm.question.get_question_type_display }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">مقطع: {{ bm.question.degree }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">رشته: {{ bm.question.field }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">درس: {{ bm.question.chapter.subject.name }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">فصل: {{ bm.question.chapter.name }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">بازه تالیف: {{ bm.question.author_year }}</span>
+          <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">سطح: {{ bm.question.get_difficulty_display }}</span>
+        </div>
+      </div>
+      {% empty %}
+      <div class="bg-white rounded-[16px] p-10 text-center border border-black/5 text-sm text-gray-soft">
+        هیچ سوال منتخبی یافت نشد.
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Step 3 Modal for Creating Exam from Bookmarks -->
+  <div x-show="modal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div class="bg-natural-white relative w-full max-w-lg rounded-lg p-6 shadow-lg flex flex-col gap-4">
+      <button type="button" @click="modal.open=false" class="absolute top-3 right-4 size-8 rounded-[12px] border border-black/5 bg-white flex items-center justify-center cursor-pointer">✕</button>
+      <h2 class="text-lg font-bold text-center text-black" x-text="modal.step === 3 ? 'ساخت آزمون از سوالات منتخب' : 'آزمون با موفقیت ساخته شد!'"></h2>
+
+      <div x-show="modal.step === 3" class="flex flex-col gap-4 text-sm">
+        <input type="text" x-model="modal.title" placeholder="عنوان آزمون" class="h-[46px] rounded-[8px] bg-white border border-black/10 px-3 text-xs">
+        <select x-model="modal.exam_type" class="h-[46px] rounded-[8px] bg-white border border-black/10 px-3 text-xs">
+          <option value="exam">آزمونی (زمان‌دار)</option>
+          <option value="question_by_question">سوال به سوال</option>
+        </select>
+        <div x-show="modal.exam_type === 'exam'" class="flex items-center gap-2 text-xs">
+          <span>مدت زمان (دقیقه):</span>
+          <input type="number" min="1" x-model.number="modal.time_minutes" class="w-24 h-10 rounded-[8px] bg-white border border-black/10 px-2">
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span>تعداد سوال:</span>
+          <input type="number" min="1" max="{{ bookmarks|length }}" x-model.number="modal.questions_count" class="w-24 h-10 rounded-[8px] bg-white border border-black/10 px-2">
+          <span>از {{ bookmarks|length }} سوال منتخب</span>
+        </div>
+        <select x-model="modal.question_order_mode" class="h-[46px] rounded-[8px] bg-white border border-black/10 px-3 text-xs">
+          <option value="random">نمایش سوالات: رندوم</option>
+          <option value="hard_to_easy">سخت به آسون</option>
+          <option value="easy_to_hard">آسون به سخت</option>
+          <option value="new_to_old">جدید به قدیم</option>
+          <option value="old_to_new">قدیم به جدید</option>
+        </select>
+        <button type="button" @click="createExam()" class="h-[43px] rounded-md bg-primary text-white text-sm font-medium cursor-pointer">ساخت آزمون</button>
+      </div>
+
+      <div x-show="modal.step === 4" class="flex flex-col items-center gap-4 py-2 text-center">
+        <div class="size-12 rounded-full bg-success/10 text-success flex items-center justify-center text-xl">✓</div>
+        <div class="flex items-center gap-3 w-full">
+          <a :href="modal.takeUrl" class="flex-1 h-[43px] rounded-md bg-primary text-white text-sm font-medium flex items-center justify-center">ورود به آزمون</a>
+          <button type="button" @click="modal.open=false" class="flex-1 h-[43px] rounded-md border border-black/10 bg-white text-sm cursor-pointer">بعدا انجامش میدیم</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function bookmarksApp() {
+  return {
+    modal: {
+      open: false,
+      step: 3,
+      title: 'آزمون سوالات منتخب',
+      exam_type: 'exam',
+      time_minutes: 15,
+      questions_count: {{ bookmarks|length|default:1 }},
+      question_order_mode: 'random',
+      takeUrl: ''
+    },
+    async removeBookmark(qId) {
+      const res = await fetch('{% url "bookmarks:toggle" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: qId })
+      });
+      if (res.ok) window.location.reload();
+    },
+    async saveNote(qId, note) {
+      await fetch('{% url "bookmarks:note" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: qId, note })
+      });
+      alert('یادداشت ذخیره شد.');
+    },
+    async createExam() {
+      const res = await fetch('{% url "bookmarks:create_exam" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({
+          question_ids: {{ filtered_ids|safe }},
+          title: this.modal.title,
+          exam_type: this.modal.exam_type,
+          time_minutes: this.modal.time_minutes,
+          questions_count: this.modal.questions_count,
+          question_order_mode: this.modal.question_order_mode
+        })
+      });
+      const d = await res.json();
+      if (d.ok) {
+        this.modal.takeUrl = d.take_url;
+        this.modal.step = 4;
+      } else {
+        alert(d.error || 'خطا در ساخت آزمون');
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

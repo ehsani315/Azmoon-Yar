@@ -1,0 +1,317 @@
+{% extends 'base.html' %}
+{% load jalali_tags question_extras %}
+{% block title %}{{ exam.title }} | سوال به سوال{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row gap-6" x-data="qByQApp()">
+  <!-- Right Sidebar -->
+  <aside class="w-full lg:w-[290px] shrink-0 flex flex-col gap-4">
+    <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-4">
+      <div>
+        <span class="text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded-[4px]">سوال به سوال</span>
+        <h1 class="font-bold text-base text-black mt-2">{{ exam.title }}</h1>
+        <p class="text-xs text-gray-deep mt-1">سوال {{ q_index }} از {{ total_q }}</p>
+      </div>
+
+      <div class="w-full h-2 rounded-full bg-natural-white overflow-hidden">
+        <div class="h-full bg-primary rounded-full" style="width: {% widthratio q_index total_q 100 %}%"></div>
+      </div>
+
+      <div class="bg-natural-white rounded-[12px] p-3 border border-black/5 flex items-center justify-between text-xs">
+        <span class="text-gray-deep">زمان سپری‌شده:</span>
+        <span class="font-bold font-sans text-primary" x-text="formatTime(elapsed)"></span>
+      </div>
+
+      <button type="button" @click="finishModalOpen = true"
+              class="h-[40px] w-full rounded-[8px] border border-error/20 bg-error/10 text-error text-xs font-semibold cursor-pointer hover:bg-error hover:text-white transition">
+        پایان آزمون و مشاهده تحلیل
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Single Question Card -->
+  {% if current_eq %}
+  <div class="flex-1 min-w-0">
+    <div class="bg-white rounded-[16px] p-5 border border-black/5 flex flex-col gap-5">
+      <div class="flex items-start gap-2.5" {% if current_eq.question.is_ltr %}dir="ltr"{% endif %}>
+        <div class="font-sans h-[28px] min-w-[28px] px-2 shrink-0 bg-natural-white border border-black/10 rounded-full flex items-center justify-center text-xs font-bold text-black">
+          {{ q_index }}
+        </div>
+        <div class="flex-1 min-w-0 leading-[28px] {% if current_eq.question.is_ltr %}font-georgia text-left{% endif %}">
+          <p class="text-[16px] text-black whitespace-pre-line">{{ current_eq.question.text|qtext }}</p>
+          {% if current_eq.question.text_image %}
+          <img src="{{ current_eq.question.text_image.url }}" alt="تصویر سوال" class="mt-3 max-h-64 rounded-[10px]">
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        {% for choice in current_eq.question.choices.all %}
+        <div @click="selectedChoiceId = {{ choice.id }}"
+             {% if current_eq.question.is_ltr %}dir="ltr"{% endif %}
+             class="flex items-center gap-3 px-3.5 py-3 rounded-[12px] border cursor-pointer transition"
+             :class="selectedChoiceId === {{ choice.id }} ? 'bg-primary/5 border-primary' : 'bg-white border-black/5 hover:border-primary/40'">
+          <div class="size-[26px] shrink-0 rounded-full border flex items-center justify-center text-xs font-sans"
+               :class="selectedChoiceId === {{ choice.id }} ? 'bg-primary text-white border-primary' : 'bg-natural-white text-black border-black/10'">
+            {{ choice.order }}
+          </div>
+          <span class="text-sm text-black math-text {% if current_eq.question.is_ltr %}font-georgia text-left{% endif %}">{{ choice.text|qtext }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+        <button type="button" @click="submitAnswer(true)"
+                class="w-full sm:w-1/2 h-[44px] rounded-[8px] border border-black/10 bg-white text-black text-sm font-medium cursor-pointer hover:border-primary transition">
+          رد کردن سوال
+        </button>
+        <button type="button" @click="submitAnswer(false)" :disabled="!selectedChoiceId"
+                class="w-full sm:w-1/2 h-[44px] rounded-[8px] bg-primary text-white text-sm font-medium cursor-pointer hover:bg-primary/90 transition disabled:opacity-40">
+          ثبت گزینه و سوال بعدی
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback Modal (Reference: pop4.html) -->
+  <div x-show="feedback.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-natural-white rounded-lg p-6 w-full max-w-4xl shadow-lg max-h-[90vh] flex flex-col gap-4">
+      <div class="text-center">
+        <h2 class="text-lg font-bold text-black">پاسخ سوال {{ q_index }}</h2>
+      </div>
+
+      <div class="flex flex-col gap-4 overflow-y-auto px-1 max-h-[65dvh]">
+        <div class="bg-natural-white rounded-[16px] p-4 border border-black/5 flex flex-col items-center gap-4">
+          <span class="inline-flex items-center justify-center text-xs font-medium rounded-[4px] px-3 py-2 border"
+                :class="feedback.isCorrect ? 'bg-success/10 text-success border-success/20' : 'bg-error/10 text-error border-error/20'">
+            <span x-show="feedback.isCorrect">شما این سوال رو درست پاسخ دادید</span>
+            <span x-show="!feedback.isCorrect">شما این سوال رو اشتباه پاسخ دادید</span>
+          </span>
+
+          <span class="text-black font-medium text-sm">
+            جواب صحیح این سوال گزینه <strong x-text="feedback.correctOrder"></strong> می‌باشد.
+          </span>
+
+          <!-- Re-rendered Question & Colored Choices -->
+          <div class="w-full bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-3">
+            <div class="flex gap-2" {% if current_eq.question.is_ltr %}dir="ltr"{% endif %}>
+              <div class="font-sans h-[27px] min-w-[27px] px-1.5 shrink-0 bg-natural-white border border-black/10 rounded-full flex items-center justify-center text-xs">{{ q_index }}</div>
+              <p class="text-[15px] text-black math-text {% if current_eq.question.is_ltr %}font-georgia text-left{% endif %}">{{ current_eq.question.text|qtext }}</p>
+            </div>
+
+            <div class="flex flex-col gap-2.5 pt-2">
+              {% for choice in current_eq.question.choices.all %}
+              <div {% if current_eq.question.is_ltr %}dir="ltr"{% endif %}
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-[12px] border"
+                   :class="{
+                     'bg-success/10 border-success/20': feedback.correctChoiceId === {{ choice.id }},
+                     'bg-error/10 border-error/20': !feedback.isCorrect && selectedChoiceId === {{ choice.id }} && feedback.correctChoiceId !== {{ choice.id }},
+                     'bg-white border-black/5': feedback.correctChoiceId !== {{ choice.id }} && selectedChoiceId !== {{ choice.id }}
+                   }">
+                <div class="size-[24px] shrink-0 rounded-full border flex items-center justify-center text-xs font-sans"
+                     :class="{
+                       'bg-success text-white border-success': feedback.correctChoiceId === {{ choice.id }},
+                       'bg-error text-white border-error': !feedback.isCorrect && selectedChoiceId === {{ choice.id }} && feedback.correctChoiceId !== {{ choice.id }},
+                       'bg-natural-white text-black border-black/10': feedback.correctChoiceId !== {{ choice.id }} && selectedChoiceId !== {{ choice.id }}
+                     }">{{ choice.order }}</div>
+                <span class="text-sm text-black math-text {% if current_eq.question.is_ltr %}font-georgia text-left{% endif %}">{{ choice.text|qtext }}</span>
+              </div>
+              {% endfor %}
+            </div>
+
+            <!-- Expander: دیدن پاسخ تشریحی -->
+            <div class="pt-2">
+              <button type="button" @click="feedback.showExp = !feedback.showExp"
+                      class="w-full bg-success/10 border border-black/5 flex items-center justify-center gap-2 rounded-[8px] py-2 text-success text-xs font-medium cursor-pointer">
+                <span>دیدن پاسخ تشریحی</span>
+              </button>
+              <div x-show="feedback.showExp" x-cloak class="mt-2 p-3 rounded-[10px] bg-natural-white border border-black/5 text-xs leading-6 text-black math-text">
+                {{ current_eq.question.explanation|default:"پاسخ تشریحی ثبت نشده است."|qtext }}
+              </div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="border-t border-black/5 pt-3 flex flex-wrap items-center gap-5 text-xs">
+              <button type="button" @click="statsOpen = true" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📊 آمار این سوال</button>
+              <button type="button" @click="toggleBookmark()" class="flex items-center gap-1.5 cursor-pointer" :class="bookmarked ? 'text-error font-semibold' : 'text-black hover:text-primary'">♥ سوال منتخب</button>
+              <button type="button" @click="noteOpen = true" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📝 یادداشت</button>
+              <button type="button" @click="reportOpen = true" class="flex items-center gap-1.5 text-black hover:text-error cursor-pointer">⚠ گزارش مشکل</button>
+              <button type="button" @click="copyQuestion()" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📋 کپی سوال</button>
+            </div>
+
+            <!-- Tag Badges Row -->
+            <div class="border-t border-black/5 pt-3 flex items-center gap-1.5 flex-wrap">
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">نوع: {{ current_eq.question.get_question_type_display }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">مقطع: {{ current_eq.question.degree }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">رشته: {{ current_eq.question.field }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">درس: {{ current_eq.question.chapter.subject.name }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">فصل: {{ current_eq.question.chapter.name }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">بازه تالیف: {{ current_eq.question.author_year }}</span>
+              <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">سطح: {{ current_eq.question.get_difficulty_display }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        {% if q_index < total_q %}
+        <a href="?q={{ q_index|add:1 }}" class="h-[43px] w-full rounded-md bg-primary text-white text-sm font-medium flex items-center justify-center">
+          تایید و رفتن به سوال بعد
+        </a>
+        {% else %}
+        <button type="button" @click="feedback.open = false; finishModalOpen = true" class="h-[43px] w-full rounded-md bg-primary text-white text-sm font-medium cursor-pointer">
+          پایان آزمون و مشاهده تحلیل
+        </button>
+        {% endif %}
+        <form method="post" action="{% url 'exams:pause' exam.id %}">
+          {% csrf_token %}
+          <button type="submit" class="h-[43px] w-full rounded-md border border-black/10 bg-white text-black text-sm font-medium cursor-pointer">
+            تایید و متوقف کردن آزمون
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini Modals inside Q-by-Q -->
+  <div x-show="statsOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="statsOpen=false" class="bg-white rounded-lg p-6 w-full max-w-sm shadow-lg text-center flex flex-col gap-3">
+      <h3 class="font-bold text-base">آمار این سوال</h3>
+      <p class="text-xs text-gray-deep">درصد پاسخ صحیح کاربران به این سوال: <strong class="text-success">۶۸٪</strong></p>
+      <button type="button" @click="statsOpen=false" class="h-10 rounded-md bg-primary text-white text-xs cursor-pointer">بستن</button>
+    </div>
+  </div>
+
+  <div x-show="noteOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="noteOpen=false" class="bg-white rounded-lg p-6 w-full max-w-md shadow-lg flex flex-col gap-3">
+      <h3 class="font-bold text-base">یادداشت سوال</h3>
+      <textarea x-model="noteText" rows="4" class="w-full rounded-md border border-black/10 p-2 text-sm"></textarea>
+      <button type="button" @click="saveNote()" class="h-10 rounded-md bg-primary text-white text-xs cursor-pointer">ذخیره</button>
+    </div>
+  </div>
+
+  <div x-show="reportOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="reportOpen=false" class="bg-white rounded-lg p-6 w-full max-w-md shadow-lg flex flex-col gap-3">
+      <h3 class="font-bold text-base">گزارش مشکل سوال</h3>
+      <textarea x-model="reportReason" rows="3" class="w-full rounded-md border border-black/10 p-2 text-sm"></textarea>
+      <button type="button" @click="submitReport()" class="h-10 rounded-md bg-error text-white text-xs cursor-pointer">ارسال</button>
+    </div>
+  </div>
+
+  <!-- Finish Confirmation Modal -->
+  <div x-show="finishModalOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-natural-white rounded-lg p-6 w-full max-w-md shadow-lg border border-black/5 flex flex-col gap-4 text-center">
+      <h3 class="text-lg font-bold text-black">پایان آزمون</h3>
+      <p class="text-xs text-gray-deep">آیا از اتمام آزمون و مشاهده تحلیل اطمینان دارید؟</p>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-white p-3 rounded-[10px] border border-black/5">
+          <div class="text-gray-soft">پاسخ‌داده</div>
+          <div class="text-base font-bold text-primary mt-1" x-text="answeredCount"></div>
+        </div>
+        <div class="bg-white p-3 rounded-[10px] border border-black/5">
+          <div class="text-gray-soft">نزده</div>
+          <div class="text-base font-bold text-black mt-1" x-text="{{ total_q }} - answeredCount"></div>
+        </div>
+      </div>
+      <div class="bg-white p-3 rounded-[10px] border border-black/5 flex flex-col gap-2">
+        <span class="text-[11px] font-semibold text-gray-deep text-right">وضعیت سوالات آزمون</span>
+        <div class="grid grid-cols-5 gap-1.5 max-h-44 overflow-y-auto">
+          {% for eq in all_eqs %}
+          <div class="h-7 rounded-[6px] text-[11px] font-medium border flex items-center justify-center"
+               :class="answeredMap[{{ eq.id }}] ? 'bg-primary text-white border-primary' : 'bg-natural-white text-black border-black/10'">
+            {{ eq.order }}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="flex items-center gap-3 pt-2">
+        <button type="button" @click="finishModalOpen=false" class="w-1/2 h-[42px] rounded-md border border-black/10 bg-white text-sm cursor-pointer">ادامه آزمون</button>
+        <form method="post" action="{% url 'exams:finish' exam.id %}" class="w-1/2">
+          {% csrf_token %}
+          <button type="submit" class="w-full h-[42px] rounded-md bg-primary text-white text-sm font-medium cursor-pointer">تایید و پایان</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function qByQApp() {
+  const initialAnsweredMap = { {% for eq in all_eqs %}{{ eq.id }}: {% if eq.selected_choice_id %}true{% else %}false{% endif %},{% endfor %} };
+  return {
+    selectedChoiceId: {{ current_eq.selected_choice_id|default:'null' }},
+    answeredMap: initialAnsweredMap,
+    answeredCount: Object.values(initialAnsweredMap).filter(Boolean).length,
+    finishModalOpen: false,
+    elapsed: {{ exam.elapsed_seconds|default:0 }},
+    bookmarked: {{ is_bookmarked|yesno:'true,false' }},
+    statsOpen: false,
+    noteOpen: false,
+    noteText: `{{ current_eq.note|default:''|escapejs }}`,
+    reportOpen: false,
+    reportReason: '',
+    feedback: { open: false, isCorrect: false, correctChoiceId: null, correctOrder: '', showExp: false },
+    init() {
+      setInterval(() => { this.elapsed++; }, 1000);
+    },
+    formatTime(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    },
+    async submitAnswer(skip) {
+      const payload = { eq_id: {{ current_eq.id|default:0 }} };
+      if (skip) { payload.is_skipped = true; this.selectedChoiceId = null; }
+      else { payload.choice_id = this.selectedChoiceId; }
+      const res = await fetch('{% url "exams:save_answer" exam.id %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const d = await res.json();
+        this.answeredMap[{{ current_eq.id|default:0 }}] = d.is_answered;
+        this.answeredCount = d.answered_count;
+        this.feedback = {
+          open: true,
+          isCorrect: d.is_correct,
+          correctChoiceId: d.correct_choice_id,
+          correctOrder: d.correct_choice_order,
+          showExp: false
+        };
+      }
+    },
+    async toggleBookmark() {
+      const res = await fetch('{% url "bookmarks:toggle" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: {{ current_eq.question.id|default:0 }}, eq_id: {{ current_eq.id|default:0 }} })
+      });
+      if (res.ok) { const d = await res.json(); this.bookmarked = d.bookmarked; }
+    },
+    async saveNote() {
+      await fetch('{% url "exams:save_answer" exam.id %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ eq_id: {{ current_eq.id|default:0 }}, note: this.noteText })
+      });
+      this.noteOpen = false;
+    },
+    async submitReport() {
+      await fetch('{% url "catalog:report_question" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: {{ current_eq.question.id|default:0 }}, reason: this.reportReason })
+      });
+      this.reportOpen = false;
+    },
+    copyQuestion() {
+      navigator.clipboard?.writeText(`{{ current_eq.question.text|default:''|escapejs }}`);
+      alert('متن سوال کپی شد.');
+    }
+  }
+}
+</script>
+{% endblock %}

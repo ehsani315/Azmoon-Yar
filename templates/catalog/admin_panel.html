@@ -1,0 +1,88 @@
+﻿{% extends 'base.html' %}
+{% block title %}مدیریت بانک سوال | آزمون‌یار{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-xl font-bold text-black">مدیریت بانک سوال</h1>
+      <p class="text-sm text-gray-deep mt-1">افزودن و ویرایش دروس، فصل‌ها و سوالات</p>
+    </div>
+    <a href="{% url 'catalog:question_create' %}" class="h-[42px] px-4 rounded-[10px] bg-primary text-white text-sm font-medium flex items-center justify-center">
+      + افزودن سوال جدید
+    </a>
+  </div>
+
+  <!-- Add Subject & Chapter -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form method="post" action="{% url 'catalog:subject_create' %}" class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-3">
+      {% csrf_token %}
+      <h2 class="font-bold text-sm text-black">افزودن درس جدید</h2>
+      <input type="text" name="name" required placeholder="نام درس" class="h-10 rounded-[8px] border border-black/10 px-3 text-xs">
+      <input type="text" name="description" placeholder="توضیحات (اختیاری)" class="h-10 rounded-[8px] border border-black/10 px-3 text-xs">
+      <button type="submit" class="h-10 rounded-[8px] bg-primary/10 text-primary text-xs font-semibold cursor-pointer hover:bg-primary hover:text-white transition">ثبت درس</button>
+    </form>
+
+    <form method="post" action="{% url 'catalog:chapter_create' %}" class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-3">
+      {% csrf_token %}
+      <h2 class="font-bold text-sm text-black">افزودن فصل جدید</h2>
+      <select name="subject_id" required class="h-10 rounded-[8px] border border-black/10 px-3 text-xs">
+        {% for s in subjects %}
+        <option value="{{ s.id }}">{{ s.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="name" required placeholder="نام فصل" class="h-10 rounded-[8px] border border-black/10 px-3 text-xs">
+      <button type="submit" class="h-10 rounded-[8px] bg-primary/10 text-primary text-xs font-semibold cursor-pointer hover:bg-primary hover:text-white transition">ثبت فصل</button>
+    </form>
+  </div>
+
+  <!-- Questions Table -->
+  <div class="bg-white rounded-[16px] p-4 border border-black/5 overflow-x-auto">
+    <h2 class="font-bold text-sm text-black mb-3">لیست سوالات ({{ questions.count }})</h2>
+    <table class="w-full text-xs text-right">
+      <thead>
+        <tr class="border-b border-black/10 text-gray-deep">
+          <th class="py-2.5 px-2">#</th>
+          <th class="py-2.5 px-2">درس / فصل</th>
+          <th class="py-2.5 px-2">متن سوال</th>
+          <th class="py-2.5 px-2">سطح</th>
+          <th class="py-2.5 px-2">سال</th>
+          <th class="py-2.5 px-2">عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in questions %}
+        <tr class="border-b border-black/5 hover:bg-natural-white">
+          <td class="py-2.5 px-2">{{ q.id }}</td>
+          <td class="py-2.5 px-2">{{ q.chapter.subject.name }} - {{ q.chapter.name }}</td>
+          <td class="py-2.5 px-2 max-w-md truncate">{{ q.text }}</td>
+          <td class="py-2.5 px-2">{{ q.get_difficulty_display }}</td>
+          <td class="py-2.5 px-2">{{ q.author_year }}</td>
+          <td class="py-2.5 px-2 flex items-center gap-2">
+            <a href="{% url 'catalog:question_edit' q.id %}" class="text-primary hover:underline">ویرایش</a>
+            <form method="post" action="{% url 'catalog:question_delete' q.id %}" onsubmit="return confirm('حذف سوال؟')">
+              {% csrf_token %}
+              <button type="submit" class="text-error hover:underline cursor-pointer">حذف</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if reports %}
+  <div class="bg-white rounded-[16px] p-4 border border-black/5">
+    <h2 class="font-bold text-sm text-black mb-3">گزارش‌های خطای اخیر</h2>
+    <div class="flex flex-col gap-2 text-xs">
+      {% for r in reports %}
+      <div class="p-3 rounded-[10px] bg-natural-white border border-black/5 flex items-center justify-between">
+        <span>سوال #{{ r.question.id }} ({{ r.user.username }}): {{ r.reason }}</span>
+        <a href="{% url 'catalog:question_edit' r.question.id %}" class="text-primary hover:underline">بررسی</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

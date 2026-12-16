@@ -1,0 +1,111 @@
+﻿{% extends 'base.html' %}
+{% block title %}{% if question %}ویرایش سوال{% else %}افزودن سوال{% endif %} | آزمون‌یار{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto bg-white rounded-[16px] p-6 border border-black/5 flex flex-col gap-5">
+  <div class="flex items-center justify-between">
+    <h1 class="text-lg font-bold text-black">{% if question %}ویرایش سوال #{{ question.id }}{% else %}افزودن سوال جدید{% endif %}</h1>
+    <a href="{% url 'catalog:admin_panel' %}" class="text-xs text-primary hover:underline">بازگشت به مدیریت</a>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="flex flex-col gap-4 text-xs">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div>
+        <label class="block text-gray-deep mb-1">فصل</label>
+        <select name="chapter_id" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+          {% for c in chapters %}
+          <option value="{{ c.id }}" {% if question and question.chapter_id == c.id %}selected{% endif %}>{{ c.subject.name }} - {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-gray-deep mb-1">نوع سوال</label>
+        <select name="question_type" class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+          <option value="konkuri" {% if question.question_type == 'konkuri' %}selected{% endif %}>کنکوری</option>
+          <option value="talifi" {% if question.question_type == 'talifi' %}selected{% endif %}>تالیفی</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-gray-deep mb-1">سختی</label>
+        <select name="difficulty" class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+          <option value="easy" {% if question.difficulty == 'easy' %}selected{% endif %}>آسان</option>
+          <option value="medium" {% if not question or question.difficulty == 'medium' %}selected{% endif %}>متوسط</option>
+          <option value="hard" {% if question.difficulty == 'hard' %}selected{% endif %}>سخت</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-gray-deep mb-1">مقطع</label>
+        <select name="degree" class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+          <option value="کارشناسی" {% if question.degree == 'کارشناسی' %}selected{% endif %}>کارشناسی</option>
+          <option value="کارشناسی ارشد" {% if not question or question.degree == 'کارشناسی ارشد' %}selected{% endif %}>کارشناسی ارشد</option>
+          <option value="دکتری" {% if question.degree == 'دکتری' %}selected{% endif %}>دکتری</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-gray-deep mb-1">رشته</label>
+        <input type="text" name="field" value="{{ question.field|default:'مهندسی کامپیوتر' }}" class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+      </div>
+      <div>
+        <label class="block text-gray-deep mb-1">بازه تالیف (سال)</label>
+        <input type="number" name="author_year" value="{{ question.author_year|default:1402 }}" class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+      </div>
+    </div>
+
+    <label class="flex items-center gap-2 cursor-pointer">
+      <input type="checkbox" name="is_ltr" {% if question.is_ltr %}checked{% endif %} class="size-4 accent-primary">
+      <span>متن سوال چپ‌به‌راست (انگلیسی) است</span>
+    </label>
+
+    <div>
+      <label class="block text-gray-deep mb-1">متن سوال</label>
+      <textarea name="text" rows="3" required class="w-full rounded-[8px] border border-black/10 p-3">{{ question.text|default:'' }}</textarea>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {% if question %}
+        {% for c in question.choices.all %}
+        <div>
+          <label class="block text-gray-deep mb-1">گزینه {{ c.order }}</label>
+          <input type="text" name="choice_{{ c.order }}" value="{{ c.text }}" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+        </div>
+        {% endfor %}
+      {% else %}
+        <div>
+          <label class="block text-gray-deep mb-1">گزینه ۱</label>
+          <input type="text" name="choice_1" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+        </div>
+        <div>
+          <label class="block text-gray-deep mb-1">گزینه ۲</label>
+          <input type="text" name="choice_2" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+        </div>
+        <div>
+          <label class="block text-gray-deep mb-1">گزینه ۳</label>
+          <input type="text" name="choice_3" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+        </div>
+        <div>
+          <label class="block text-gray-deep mb-1">گزینه ۴</label>
+          <input type="text" name="choice_4" required class="w-full h-10 rounded-[8px] border border-black/10 px-3">
+        </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-gray-deep mb-1">شماره گزینه صحیح (فقط ۱ تا ۴)</label>
+      <select name="correct_choice" required class="w-48 h-10 rounded-[8px] border border-black/10 px-3">
+        <option value="1" {% if question and question.correct_choice.order == 1 %}selected{% endif %}>گزینه ۱</option>
+        <option value="2" {% if question and question.correct_choice.order == 2 %}selected{% endif %}>گزینه ۲</option>
+        <option value="3" {% if question and question.correct_choice.order == 3 %}selected{% endif %}>گزینه ۳</option>
+        <option value="4" {% if question and question.correct_choice.order == 4 %}selected{% endif %}>گزینه ۴</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-gray-deep mb-1">پاسخ تشریحی</label>
+      <textarea name="explanation" rows="3" class="w-full rounded-[8px] border border-black/10 p-3">{{ question.explanation|default:'' }}</textarea>
+    </div>
+
+    <button type="submit" class="h-[44px] rounded-[8px] bg-primary text-white text-sm font-medium cursor-pointer">ذخیره سوال</button>
+  </form>
+</div>
+{% endblock %}

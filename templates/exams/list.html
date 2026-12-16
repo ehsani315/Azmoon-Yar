@@ -1,0 +1,262 @@
+﻿{% extends 'base.html' %}
+{% block title %}آزمون‌ها | آزمون‌یار{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6" x-data="examsPageApp()" @open-folder-modal.window="openFolderModal($event.detail)">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-bold text-black">آزمون‌های من</h1>
+      <p class="text-sm text-gray-deep mt-1">مدیریت، پوشه‌بندی و ساخت آزمون‌های آزمایشی</p>
+    </div>
+    <button @click="wizard.open = true; wizard.step = 1"
+            class="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 h-[44px] rounded-[10px] text-sm font-medium hover:bg-primary/90 transition cursor-pointer">
+      <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      <span>ساخت آزمون جدید</span>
+    </button>
+  </div>
+
+  <!-- Folder Bar -->
+  <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="?folder=all&tab={{ active_tab }}&q={{ search_query }}"
+         class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-[10px] text-xs font-medium border transition {% if active_folder == 'all' %}bg-primary text-white border-primary shadow-xs{% else %}bg-natural-white text-gray-deep border-black/5 hover:border-primary/40 hover:text-black{% endif %}">
+        <span>همه آزمون‌ها</span>
+      </a>
+      {% for folder in folders %}
+      <div class="inline-flex items-center h-9 rounded-[10px] border overflow-hidden text-xs transition {% if active_folder == folder.id|stringformat:'s' %}bg-primary text-white border-primary shadow-xs{% else %}bg-natural-white text-gray-deep border-black/5 hover:border-primary/30{% endif %}">
+        <a href="?folder={{ folder.id }}&tab={{ active_tab }}&q={{ search_query }}" class="inline-flex items-center gap-1.5 font-medium px-3 h-full">
+          <svg class="size-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+          <span>{{ folder.name }}</span>
+        </a>
+        <form method="post" action="{% url 'exams:folder_delete' folder.id %}" class="h-full flex items-center" onsubmit="return confirm('حذف فولدر؟')">
+          {% csrf_token %}
+          <button type="submit" title="حذف فولدر" class="px-2 h-full opacity-60 hover:opacity-100 hover:bg-black/10 cursor-pointer transition">✕</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="{% url 'exams:folder_create' %}" class="flex items-center gap-2 shrink-0">
+      {% csrf_token %}
+      <input type="text" name="name" placeholder="نام فولدر جدید..." required
+             class="h-9 w-44 rounded-[10px] bg-natural-white border border-black/10 px-3 text-xs outline-none focus:border-primary">
+      <button type="submit" class="h-9 px-3.5 rounded-[10px] bg-primary/10 text-primary text-xs font-semibold cursor-pointer hover:bg-primary hover:text-white transition">
+        + ساخت فولدر
+      </button>
+    </form>
+  </div>
+
+  <!-- Search + Filter Tabs -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-[12px] border border-black/5 text-xs">
+      <a href="?folder={{ active_folder }}&tab=recent&q={{ search_query }}" class="px-3 py-1.5 rounded-[8px] {% if active_tab == 'recent' %}bg-primary text-white font-semibold{% else %}text-gray-deep hover:text-black{% endif %}">آزمون‌های اخیر</a>
+      <a href="?folder={{ active_folder }}&tab=flagged&q={{ search_query }}" class="px-3 py-1.5 rounded-[8px] {% if active_tab == 'flagged' %}bg-primary text-white font-semibold{% else %}text-gray-deep hover:text-black{% endif %}">علامت‌گذاری شده</a>
+      <a href="?folder={{ active_folder }}&tab=not_started&q={{ search_query }}" class="px-3 py-1.5 rounded-[8px] {% if active_tab == 'not_started' %}bg-primary text-white font-semibold{% else %}text-gray-deep hover:text-black{% endif %}">شروع نشده</a>
+      <a href="?folder={{ active_folder }}&tab=completed&q={{ search_query }}" class="px-3 py-1.5 rounded-[8px] {% if active_tab == 'completed' %}bg-primary text-white font-semibold{% else %}text-gray-deep hover:text-black{% endif %}">تکمیل شده</a>
+      <a href="?folder={{ active_folder }}&tab=half_finished&q={{ search_query }}" class="px-3 py-1.5 rounded-[8px] {% if active_tab == 'half_finished' %}bg-primary text-white font-semibold{% else %}text-gray-deep hover:text-black{% endif %}">نیمه تمام</a>
+    </div>
+
+    <form method="get" class="flex items-center gap-2">
+      <input type="hidden" name="folder" value="{{ active_folder }}">
+      <input type="hidden" name="tab" value="{{ active_tab }}">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="جستجوی عنوان آزمون..."
+             class="h-[40px] w-full sm:w-64 rounded-[10px] bg-white border border-black/10 px-3 text-xs outline-none focus:border-primary">
+      <button type="submit" class="h-[40px] px-4 rounded-[10px] bg-white border border-black/10 text-xs font-medium cursor-pointer hover:border-primary">جستجو</button>
+    </form>
+  </div>
+
+  <!-- Exam Cards Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for exam in exams %}
+      {% include 'exams/_exam_card.html' with exam=exam show_folder_btn=True %}
+    {% empty %}
+      <div class="col-span-full bg-white rounded-[16px] p-10 text-center border border-black/5 text-sm text-gray-soft">
+        آزمونی با این فیلترها یافت نشد.
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Folder Assignment Popup Modal -->
+  <div x-show="folderModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="folderModal.open = false" class="bg-white rounded-[16px] p-6 w-full max-w-sm shadow-lg border border-black/5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-black">افزودن به فولدر</h3>
+        <button type="button" @click="folderModal.open = false" class="size-7 rounded-[8px] border border-black/10 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-gray-deep truncate" x-text="folderModal.examTitle"></p>
+      <div class="flex flex-col gap-2 max-h-56 overflow-y-auto">
+        {% for f in folders %}
+        <label class="flex items-center justify-between p-2.5 rounded-[10px] bg-natural-white border border-black/5 cursor-pointer hover:border-primary/30 text-xs">
+          <span class="font-medium text-black">{{ f.name }}</span>
+          <input type="checkbox"
+                 :checked="folderModal.folderIds.includes({{ f.id }})"
+                 @change="toggleExamFolder({{ f.id }})"
+                 class="size-4 accent-primary rounded cursor-pointer">
+        </label>
+        {% empty %}
+        <p class="text-xs text-gray-soft text-center py-3">هنوز فولدری نساخته‌اید. از نوار بالای صفحه یک فولدر بسازید.</p>
+        {% endfor %}
+      </div>
+      <button type="button" @click="window.location.reload()" class="h-10 rounded-[8px] bg-primary text-white text-xs font-medium cursor-pointer">تایید و بستن</button>
+    </div>
+  </div>
+
+  {% include 'modals/exam_wizard.html' %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function examsPageApp() {
+  const urlParams = new URLSearchParams(window.location.search);
+  return {
+    wizard: {
+      open: urlParams.get('wizard') === '1',
+      step: 1,
+      loadingCount: false,
+      submitting: false,
+      errorMsg: '',
+      chapter_ids: [],
+      conditional_exclude: 'none',
+      question_type: 'all',
+      fields: [],
+      degrees: [],
+      difficulties: [],
+      year_from: null,
+      year_to: null,
+      filteredTotal: 0,
+      perSubjectList: [],
+      perDiff: { easy: 0, medium: 0, hard: 0 },
+      title: '',
+      exam_type: 'exam',
+      time_minutes: 30,
+      questions_count: 10,
+      equal_per_subject: false,
+      per_subject_counts: {},
+      by_difficulty: false,
+      difficulty_counts: { easy: 0, medium: 0, hard: 0 },
+      question_order_mode: 'random',
+      createdTakeUrl: '',
+    },
+    folderModal: { open: false, examId: null, examTitle: '', folderIds: [] },
+    openFolderModal(detail) {
+      this.folderModal = { open: true, examId: detail.examId, examTitle: detail.examTitle, folderIds: [...detail.folderIds] };
+    },
+    async toggleExamFolder(folderId) {
+      const res = await fetch(`/exams/${this.folderModal.examId}/toggle-folder/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ folder_id: folderId })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.attached) {
+          if (!this.folderModal.folderIds.includes(folderId)) this.folderModal.folderIds.push(folderId);
+        } else {
+          this.folderModal.folderIds = this.folderModal.folderIds.filter(id => id !== folderId);
+        }
+      }
+    },
+    isSubjectAllChecked(chIds) {
+      return chIds.length > 0 && chIds.every(id => this.wizard.chapter_ids.includes(id));
+    },
+    toggleChapter(chId, checked) {
+      if (checked) {
+        if (!this.wizard.chapter_ids.includes(chId)) this.wizard.chapter_ids.push(chId);
+      } else {
+        this.wizard.chapter_ids = this.wizard.chapter_ids.filter(id => id !== chId);
+      }
+      this.wizard.errorMsg = '';
+    },
+    selectAllChapters() {
+      const allIds = [{% for s in subjects %}{% for c in s.chapters.all %}{{ c.id }},{% endfor %}{% endfor %}];
+      if (this.wizard.chapter_ids.length === allIds.length) {
+        this.wizard.chapter_ids = [];
+      } else {
+        this.wizard.chapter_ids = [...allIds];
+      }
+      this.wizard.errorMsg = '';
+    },
+    toggleSubject(chIds, checked) {
+      if (checked) {
+        chIds.forEach(id => { if (!this.wizard.chapter_ids.includes(id)) this.wizard.chapter_ids.push(id); });
+      } else {
+        this.wizard.chapter_ids = this.wizard.chapter_ids.filter(id => !chIds.includes(id));
+      }
+      this.wizard.errorMsg = '';
+    },
+    async goToStep2() {
+      this.wizard.errorMsg = '';
+      await this.updateFilterCount();
+      this.wizard.step = 2;
+    },
+    async updateFilterCount() {
+      this.wizard.loadingCount = true;
+      try {
+        const res = await fetch(`{% url 'exams:filter_count' %}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+          body: JSON.stringify({
+            chapter_ids: this.wizard.chapter_ids,
+            conditional_exclude: this.wizard.conditional_exclude,
+            question_type: this.wizard.question_type,
+            fields: this.wizard.fields,
+            degrees: this.wizard.degrees,
+            difficulties: this.wizard.difficulties,
+            year_from: this.wizard.year_from || null,
+            year_to: this.wizard.year_to || null,
+          })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          this.wizard.filteredTotal = d.total;
+          this.wizard.questions_count = d.total > 0 ? Math.min(this.wizard.questions_count || 10, d.total) : 0;
+          this.wizard.perSubjectList = d.per_subject;
+          d.per_subject.forEach(s => {
+            if (this.wizard.per_subject_counts[s.id] === undefined) {
+              this.wizard.per_subject_counts[s.id] = Math.min(5, s.count);
+            }
+          });
+          this.wizard.perDiff = d.per_difficulty;
+        } else {
+          this.wizard.errorMsg = 'خطا در دریافت تعداد سوالات.';
+        }
+      } catch (err) {
+        this.wizard.errorMsg = 'ارتباط با سرور برقرار نشد.';
+      } finally {
+        this.wizard.loadingCount = false;
+      }
+    },
+    async submitWizard() {
+      this.wizard.errorMsg = '';
+      if (!this.wizard.equal_per_subject && !this.wizard.by_difficulty) {
+        if (!this.wizard.questions_count || this.wizard.questions_count < 1) {
+          this.wizard.errorMsg = 'تعداد سوالات باید حداقل ۱ باشد.';
+          return;
+        }
+      }
+      this.wizard.submitting = true;
+      try {
+        const res = await fetch(`{% url 'exams:create_api' %}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+          body: JSON.stringify(this.wizard)
+        });
+        const d = await res.json();
+        if (d.ok) {
+          this.wizard.createdTakeUrl = d.take_url;
+          this.wizard.step = 4;
+        } else {
+          this.wizard.errorMsg = d.error || 'خطا در ساخت آزمون';
+        }
+      } catch (err) {
+        this.wizard.errorMsg = 'خطا در ارتباط با سرور هنگام ساخت آزمون.';
+      } finally {
+        this.wizard.submitting = false;
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

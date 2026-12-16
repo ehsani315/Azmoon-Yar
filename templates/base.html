@@ -1,0 +1,205 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}آزمون‌یار | بانک تست و شبیه‌ساز آزمون کنکور{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/logo.png' %}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('azmoonyar-theme');
+        if (t !== 'light') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <script src="{% static 'js/tailwind.min.js' %}"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'Tahoma', 'sans-serif'],
+            vazirmatn: ['Vazirmatn', 'Tahoma', 'sans-serif'],
+            georgia: ['Georgia', 'serif'],
+          },
+          colors: {
+            'natural-white': '#F8FAFC',
+            'pure-white': '#FFFFFF',
+            'snow': '#FFFFFF',
+            'primary': '#1DB954',
+            'primary-15': '#1DB954',
+            'button-primary': '#1DB954',
+            'button-outline': '#1E293B',
+            'success': '#1DB954',
+            'error': '#F43F5E',
+            'warning': '#F59E0B',
+            'gray-soft': '#94A3B8',
+            'gray-deep': '#475569',
+            'oil': '#64748B',
+            'oil-02': '#FFFFFF',
+            'oil-04': '#CBD5E1',
+            'sky-04': '#DCFCE7',
+            'sky-06': '#1DB954',
+            'storm-04': '#CBD5E1',
+            'dark-20': '#09090B',
+            'neutral-11': '#0F172A',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="{% static 'vendor/katex/katex.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script defer src="{% static 'js/alpine.min.js' %}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-natural-white text-neutral-11 font-vazirmatn antialiased min-h-screen"
+      x-data="{
+        mobileNav: false,
+        dark: document.documentElement.classList.contains('dark'),
+        toggleTheme() {
+          this.dark = !this.dark;
+          document.documentElement.classList.toggle('dark', this.dark);
+          localStorage.setItem('azmoonyar-theme', this.dark ? 'dark' : 'light');
+        }
+      }">
+  {% if user.is_authenticated %}
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden flex items-center justify-between bg-white border-b border-black/5 px-4 py-3 sticky top-0 z-30">
+      <div class="flex items-center gap-2.5">
+        <img src="{% static 'img/logo.png' %}" alt="آزمون‌یار" class="size-9 rounded-[10px] object-cover shadow-sm">
+        <span class="font-bold text-base">آزمون‌یار</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" @click="toggleTheme()" class="p-2 rounded-[10px] border border-black/10 bg-natural-white cursor-pointer" title="تغییر تم">
+          <span x-show="!dark">🌙</span>
+          <span x-show="dark" x-cloak>☀️</span>
+        </button>
+        <button type="button" @click="mobileNav = !mobileNav" class="p-2 rounded-[10px] border border-black/10 bg-natural-white cursor-pointer">
+          <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Right Sidebar (RTL - Spotify Obsidian Shell) -->
+    <aside :class="mobileNav ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'"
+           class="app-sidebar fixed lg:sticky top-0 right-0 z-40 h-screen w-[255px] shrink-0 bg-white border-l border-black/5 flex flex-col justify-between p-4 transition-transform duration-200">
+      <div class="flex flex-col gap-6">
+        <!-- Brand + Theme Toggle -->
+        <div class="flex items-center justify-between px-1.5 py-1">
+          <a href="{% url 'dashboard:index' %}" class="flex items-center gap-3">
+            <img src="{% static 'img/logo.png' %}" alt="آزمون‌یار" class="size-10 rounded-[12px] object-cover shadow-md ring-1 ring-primary/30">
+            <div class="flex flex-col">
+              <span class="font-extrabold text-[15px] text-black tracking-tight">آزمون‌یار</span>
+              <span class="text-[11px] text-primary font-medium">پلتفرم کنکور</span>
+            </div>
+          </a>
+          <button type="button" @click="toggleTheme()" title="تغییر تم روشن/تاریک"
+                  class="hidden lg:flex size-8 rounded-full border border-black/10 bg-natural-white items-center justify-center text-xs cursor-pointer hover:border-primary transition">
+            <span x-show="!dark">🌙</span>
+            <span x-show="dark" x-cloak>☀️</span>
+          </button>
+        </div>
+
+        <!-- Nav Links -->
+        <nav class="flex flex-col gap-1.5 text-[14px]">
+          <a href="{% url 'dashboard:index' %}"
+             class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] transition-all {% if request.resolver_match.app_name == 'dashboard' %}bg-primary/15 text-primary font-bold{% else %}text-gray-deep hover:bg-natural-white hover:text-black{% endif %}">
+            <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span>داشبورد</span>
+          </a>
+
+          <a href="{% url 'exams:list' %}"
+             class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] transition-all {% if request.resolver_match.app_name == 'exams' %}bg-primary/15 text-primary font-bold{% else %}text-gray-deep hover:bg-natural-white hover:text-black{% endif %}">
+            <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span>آزمون‌ها</span>
+          </a>
+
+          <a href="{% url 'catalog:question_bank' %}"
+             class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] transition-all {% if request.resolver_match.url_name == 'question_bank' %}bg-primary/15 text-primary font-bold{% else %}text-gray-deep hover:bg-natural-white hover:text-black{% endif %}">
+            <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            <span>بانک سوالات</span>
+          </a>
+
+          <a href="{% url 'bookmarks:list' %}"
+             class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] transition-all {% if request.resolver_match.app_name == 'bookmarks' %}bg-primary/15 text-primary font-bold{% else %}text-gray-deep hover:bg-natural-white hover:text-black{% endif %}">
+            <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+            <span>سوالات منتخب</span>
+          </a>
+
+          <div class="flex items-center justify-between px-3.5 py-2.5 rounded-[12px] text-gray-soft cursor-not-allowed opacity-60">
+            <div class="flex items-center gap-3">
+              <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              <span>شبیه‌ساز</span>
+            </div>
+            <span class="text-[10px] bg-black/5 px-1.5 py-0.5 rounded">به‌زودی</span>
+          </div>
+
+          {% if user.is_superuser or user.profile.is_admin %}
+          <div class="border-t border-black/5 my-2 pt-2">
+            <a href="{% url 'catalog:admin_panel' %}"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] transition-all {% if request.resolver_match.app_name == 'catalog' and request.resolver_match.url_name != 'question_bank' %}bg-primary/15 text-primary font-bold{% else %}text-gray-deep hover:bg-natural-white hover:text-black{% endif %}">
+              <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>مدیریت بانک سوال</span>
+            </a>
+          </div>
+          {% endif %}
+        </nav>
+      </div>
+
+      <!-- User Footer -->
+      <div class="border-t border-black/5 pt-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="size-9 rounded-full bg-primary/15 text-primary flex items-center justify-center font-bold text-sm shrink-0">
+            {{ user.username|slice:":1"|upper }}
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="text-[13px] font-semibold truncate">{{ user.profile.full_name|default:user.username }}</span>
+            <span class="text-[11px] text-gray-soft truncate">@{{ user.username }}</span>
+          </div>
+        </div>
+        <a href="{% url 'accounts:logout' %}" title="خروج" class="p-2 rounded-[10px] border border-black/5 text-gray-deep hover:text-error hover:bg-error/10 transition-colors">
+          <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div x-show="mobileNav" x-cloak @click="mobileNav = false" class="fixed inset-0 bg-black/50 z-30 lg:hidden"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 p-4 md:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+      {% if messages %}
+      <div class="mb-4 flex flex-col gap-2">
+        {% for message in messages %}
+        <div class="px-4 py-3 rounded-[12px] border text-sm flex items-center justify-between
+          {% if message.tags == 'error' %}bg-error/10 border-error/20 text-error
+          {% elif message.tags == 'success' %}bg-success/10 border-success/20 text-success
+          {% else %}bg-primary/10 border-primary/20 text-primary{% endif %}">
+          <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <script src="{% static 'vendor/katex/katex.min.js' %}"></script>
+  <script src="{% static 'vendor/katex/auto-render.min.js' %}"></script>
+  <script src="{% static 'js/math-render.js' %}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

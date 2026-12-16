@@ -1,0 +1,259 @@
+﻿{% extends 'base.html' %}
+{% load static jalali_tags %}
+{% block title %}داشبورد | آزمون‌یار{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6" x-data="dashboardApp()">
+  <!-- Spotify-Style Hero Header -->
+  <div class="relative overflow-hidden rounded-[20px] border border-black/10 p-5 md:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#121212] text-white">
+    <img src="{% static 'img/hero-banner.jpg' %}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-75 pointer-events-none">
+    <div class="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-transparent pointer-events-none"></div>
+    <div class="relative z-10">
+      <span class="inline-block text-[11px] bg-primary/20 text-primary border border-primary/30 px-2.5 py-0.5 rounded-full font-semibold mb-2">پنل داوطلب کنکور</span>
+      <h1 class="text-xl md:text-2xl font-extrabold text-white">سلام، {{ user.profile.full_name|default:user.username }} 👋</h1>
+      <p class="text-xs md:text-sm text-white/75 mt-1">خلاصه وضعیت مطالعاتی، آمار عملکرد و آزمون‌های شما</p>
+    </div>
+    <a href="{% url 'exams:list' %}?wizard=1"
+       class="relative z-10 inline-flex items-center justify-center gap-2 bg-primary text-white px-5 h-[44px] rounded-full text-sm font-bold transition shadow-lg shrink-0">
+      <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+      <span>ساخت آزمون جدید</span>
+    </a>
+  </div>
+
+  <!-- Overall Stats (آمار کلی) -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+    <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-1">
+      <span class="text-xs text-gray-deep">کل آزمون‌ها</span>
+      <span class="text-2xl font-bold text-black">{{ stats.total_exams }}</span>
+      <span class="text-[11px] text-primary">علامت‌گذاری شده: {{ stats.total_flagged }}</span>
+    </div>
+    <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-1">
+      <span class="text-xs text-gray-deep">کل سوالات پاسخ داده شده</span>
+      <span class="text-2xl font-bold text-black">{{ stats.total_answered }}</span>
+      <span class="text-[11px] text-success">امروز: {{ stats.today_tests }} تست</span>
+    </div>
+    <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-1">
+      <span class="text-xs text-gray-deep">تست‌های این هفته / ماه</span>
+      <span class="text-2xl font-bold text-black">{{ stats.week_tests }} <span class="text-sm font-normal text-gray-soft">/ {{ stats.month_tests }}</span></span>
+      <span class="text-[11px] text-gray-soft">۷ روز / ۳۰ روز اخیر</span>
+    </div>
+    <div class="bg-white rounded-[16px] p-4 border border-black/5 flex flex-col gap-1">
+      <span class="text-xs text-gray-deep">سوالات منتخب</span>
+      <span class="text-2xl font-bold text-black">{{ stats.total_bookmarked }}</span>
+      <a href="{% url 'bookmarks:list' %}" class="text-[11px] text-primary hover:underline">مشاهده همه ←</a>
+    </div>
+  </div>
+
+  <!-- Main Grid: Performance + Calendar -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Performance Section (عملکرد) -->
+    <div class="lg:col-span-2 bg-white rounded-[16px] p-5 border border-black/5 flex flex-col gap-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="text-base font-bold text-black">عملکرد شما</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex bg-natural-white p-1 rounded-[10px] border border-black/5 text-xs">
+            <button @click="period='weekly'; fetchPerf()" :class="period==='weekly' ? 'bg-white text-primary font-semibold shadow-xs' : 'text-gray-deep'" class="px-3 py-1.5 rounded-[8px] cursor-pointer transition">هفتگی</button>
+            <button @click="period='monthly'; fetchPerf()" :class="period==='monthly' ? 'bg-white text-primary font-semibold shadow-xs' : 'text-gray-deep'" class="px-3 py-1.5 rounded-[8px] cursor-pointer transition">ماهانه</button>
+            <button @click="period='yearly'; fetchPerf()" :class="period==='yearly' ? 'bg-white text-primary font-semibold shadow-xs' : 'text-gray-deep'" class="px-3 py-1.5 rounded-[8px] cursor-pointer transition">سالانه</button>
+          </div>
+          <select x-model="subjectId" @change="fetchPerf()" class="h-[34px] rounded-[8px] border border-black/10 bg-white px-2.5 text-xs outline-none">
+            <option value="all">همه دروس</option>
+            {% for s in subjects %}
+            <option value="{{ s.id }}">{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="rounded-[12px] bg-success/10 border border-success/15 p-4 flex flex-col gap-1">
+          <span class="text-xs text-success font-medium">پاسخ صحیح</span>
+          <span class="text-2xl font-bold text-success" x-text="perf.correct">{{ perf.correct }}</span>
+        </div>
+        <div class="rounded-[12px] bg-error/10 border border-error/15 p-4 flex flex-col gap-1">
+          <span class="text-xs text-error font-medium">پاسخ غلط</span>
+          <span class="text-2xl font-bold text-error" x-text="perf.wrong">{{ perf.wrong }}</span>
+        </div>
+        <div class="rounded-[12px] bg-natural-white border border-black/5 p-4 flex flex-col gap-1">
+          <span class="text-xs text-gray-deep font-medium">نزده</span>
+          <span class="text-2xl font-bold text-black" x-text="perf.unanswered">{{ perf.unanswered }}</span>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="flex flex-col gap-2">
+        <div class="w-full h-3 rounded-full bg-natural-white overflow-hidden flex border border-black/5">
+          <div class="bg-success h-full transition-all duration-300" :style="`width: ${perf.total ? (perf.correct/perf.total*100) : 0}%`"></div>
+          <div class="bg-error h-full transition-all duration-300" :style="`width: ${perf.total ? (perf.wrong/perf.total*100) : 0}%`"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-gray-deep">
+          <span>مجموع سوالات بررسی‌شده: <strong class="text-black" x-text="perf.total"></strong></span>
+          <span x-text="perf.total ? Math.round(perf.correct / perf.total * 100) + '% دقت پاسخگویی' : 'بدون داده'"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Jalali Calendar & Notes -->
+    <div class="bg-white rounded-[16px] p-5 border border-black/5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-black">تقویم و یادداشت‌ها</h2>
+        <span class="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-[6px] font-medium">{{ calendar.month_name }} {{ calendar.year }}</span>
+      </div>
+
+      <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-gray-soft">
+        <span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span>
+      </div>
+
+      <div class="grid grid-cols-7 gap-1 text-center text-xs">
+        {% for cell in calendar.cells %}
+          {% if cell %}
+          <button type="button"
+                  @click="selectDay('{{ cell.iso }}', '{{ cell.j_day }} {{ calendar.month_name }}')"
+                  class="relative h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition border"
+                  :class="selectedDate === '{{ cell.iso }}'
+                    ? 'bg-primary text-white border-primary font-bold shadow-xs'
+                    : ({% if cell.is_today %}true{% else %}false{% endif %}
+                      ? 'bg-primary/15 text-primary border-primary/30 font-bold'
+                      : ({% if cell.has_note %}true{% else %}false{% endif %}
+                        ? 'bg-success/10 text-success border-success/20 font-semibold'
+                        : 'bg-natural-white text-black border-transparent hover:border-black/10'))">
+            <span>{{ cell.j_day }}</span>
+            {% if cell.has_note %}
+            <span class="absolute bottom-1 size-1 rounded-full"
+                  :class="selectedDate === '{{ cell.iso }}' ? 'bg-white' : 'bg-success'"></span>
+            {% endif %}
+          </button>
+          {% else %}
+          <div></div>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <div class="border-t border-black/5 pt-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-gray-deep">یادداشت‌های <span class="text-primary" x-text="selectedLabel"></span></span>
+          <button type="button" @click="openAddNote()"
+                  class="px-2.5 py-1 rounded-[8px] bg-primary/10 text-primary text-[11px] font-semibold cursor-pointer hover:bg-primary hover:text-white transition">
+            + افزودن یادداشت
+          </button>
+        </div>
+        <div class="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto">
+          <template x-for="n in (notesMap[selectedDate] || [])" :key="n.id">
+            <div class="p-2.5 rounded-[10px] bg-natural-white border border-black/5 text-xs flex items-start justify-between gap-2">
+              <span class="text-black leading-5" x-text="n.text"></span>
+              <button type="button" @click="deleteNote(n.id)" class="text-gray-soft hover:text-error cursor-pointer shrink-0" title="حذف">✕</button>
+            </div>
+          </template>
+          <p x-show="!(notesMap[selectedDate] || []).length" class="text-xs text-gray-soft py-2 text-center">
+            یادداشتی برای این روز ثبت نشده است.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exams Section -->
+  <div class="bg-white rounded-[16px] p-5 border border-black/5 flex flex-col gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2 bg-natural-white p-1 rounded-[10px] border border-black/5 w-fit">
+        <button @click="examTab='recent'" :class="examTab==='recent' ? 'bg-white text-primary font-semibold shadow-xs' : 'text-gray-deep'" class="px-3.5 py-1.5 rounded-[8px] text-xs cursor-pointer transition">آزمون‌های اخیر</button>
+        <button @click="examTab='flagged'" :class="examTab==='flagged' ? 'bg-white text-primary font-semibold shadow-xs' : 'text-gray-deep'" class="px-3.5 py-1.5 rounded-[8px] text-xs cursor-pointer transition">آزمون‌های علامت‌گذاری شده</button>
+      </div>
+      <a href="{% url 'exams:list' %}" class="text-xs text-primary font-medium hover:underline">مشاهده همه آزمون‌ها ←</a>
+    </div>
+
+    <div x-show="examTab==='recent'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {% for exam in recent_exams %}
+        {% include 'exams/_exam_card.html' with exam=exam %}
+      {% empty %}
+        <div class="col-span-full py-8 text-center text-sm text-gray-soft">هنوز آزمونی نساخته‌اید.</div>
+      {% endfor %}
+    </div>
+
+    <div x-show="examTab==='flagged'" x-cloak class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {% for exam in flagged_exams %}
+        {% include 'exams/_exam_card.html' with exam=exam %}
+      {% empty %}
+        <div class="col-span-full py-8 text-center text-sm text-gray-soft">آزمون علامت‌گذاری‌شده‌ای وجود ندارد.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Calendar Note Modal -->
+  <div x-show="noteModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div @click.away="noteModal.open=false" class="bg-natural-white rounded-lg p-6 w-full max-w-md shadow-lg border border-black/5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-black">یادداشت <span x-text="noteModal.label"></span></h3>
+        <button @click="noteModal.open=false" class="size-8 rounded-[10px] border border-black/10 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <textarea x-model="noteModal.text" rows="4" placeholder="برنامه مطالعاتی یا یادداشت خود را بنویسید..."
+                class="w-full rounded-[8px] bg-white border border-black/10 p-3 text-sm outline-none focus:border-primary"></textarea>
+      <div class="flex items-center gap-2">
+        <button @click="saveNote()" class="flex-1 h-[42px] rounded-[8px] bg-primary text-white text-sm font-medium cursor-pointer">ذخیره یادداشت</button>
+        <button @click="noteModal.open=false" class="px-4 h-[42px] rounded-[8px] border border-black/10 bg-white text-gray-deep text-sm cursor-pointer">انصراف</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ calendar.notes_map|json_script:"notes-map-data" }}
+<script>
+function dashboardApp() {
+  let parsedNotes = {};
+  try {
+    parsedNotes = JSON.parse(document.getElementById('notes-map-data').textContent || '{}');
+  } catch (e) { parsedNotes = {}; }
+  return {
+    examTab: 'recent',
+    period: '{{ period }}',
+    subjectId: '{{ subject_id }}',
+    perf: {
+      correct: {{ perf.correct }},
+      wrong: {{ perf.wrong }},
+      unanswered: {{ perf.unanswered }},
+      total: {{ perf.total }},
+    },
+    noteModal: { open: false, date: '', label: '', text: '' },
+    selectedDate: '{{ calendar.today_iso }}',
+    selectedLabel: '{{ calendar.today_label }}',
+    notesMap: parsedNotes,
+    async fetchPerf() {
+      const res = await fetch(`{% url 'dashboard:performance_api' %}?period=${this.period}&subject=${this.subjectId}`);
+      if (res.ok) this.perf = await res.json();
+    },
+    selectDay(iso, label) {
+      this.selectedDate = iso;
+      this.selectedLabel = label;
+    },
+    openAddNote() {
+      this.noteModal = { open: true, date: this.selectedDate, label: this.selectedLabel, text: '' };
+    },
+    async saveNote() {
+      if (!this.noteModal.text.trim()) return;
+      const res = await fetch(`{% url 'dashboard:save_note' %}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ date: this.noteModal.date, text: this.noteModal.text })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (!this.notesMap[d.date]) this.notesMap[d.date] = [];
+        this.notesMap[d.date].unshift({ id: d.id, text: d.text });
+        this.noteModal.open = false;
+      }
+    },
+    async deleteNote(id) {
+      const res = await fetch(`/dashboard/note/${id}/delete/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+      });
+      if (res.ok && this.notesMap[this.selectedDate]) {
+        this.notesMap[this.selectedDate] = this.notesMap[this.selectedDate].filter(n => n.id !== id);
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

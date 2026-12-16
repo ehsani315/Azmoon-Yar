@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+{% load jalali_tags question_extras %}
+{% block title %}تحلیل آزمون | {{ exam.title }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6" x-data="analysisApp()">
+  <!-- Summary Header -->
+  <div class="bg-white rounded-[16px] p-5 border border-black/5 flex flex-col gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-black">تحلیل آزمون: {{ exam.title }}</h1>
+        <p class="text-xs text-gray-deep mt-1">مدت زمان صرف‌شده: {{ exam.elapsed_seconds|duration_fmt }} | تاریخ: {{ exam.created_at|jalali_date }}</p>
+      </div>
+      <a href="{% url 'exams:list' %}" class="h-[40px] px-4 rounded-[8px] border border-black/10 bg-natural-white text-xs font-medium flex items-center justify-center hover:border-primary transition">
+        بازگشت به آزمون‌ها
+      </a>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div class="rounded-[14px] bg-success/10 border border-success/20 p-3.5">
+        <span class="text-xs text-success">پاسخ درست</span>
+        <div class="text-2xl font-extrabold text-success mt-1">{{ correct }}</div>
+      </div>
+      <div class="rounded-[14px] bg-error/10 border border-error/20 p-3.5">
+        <span class="text-xs text-error">پاسخ غلط</span>
+        <div class="text-2xl font-extrabold text-error mt-1">{{ wrong }}</div>
+      </div>
+      <div class="rounded-[14px] bg-natural-white border border-black/5 p-3.5">
+        <span class="text-xs text-gray-deep">سوال نزده</span>
+        <div class="text-2xl font-extrabold text-black mt-1">{{ unanswered }}</div>
+      </div>
+      <div class="rounded-[14px] bg-primary/10 border border-primary/20 p-3.5">
+        <span class="text-xs text-primary font-semibold">درصد کنکوری (نمره منفی)</span>
+        <div class="text-2xl font-extrabold text-primary mt-1 text-right" dir="ltr">{{ percent }}%</div>
+        <span class="text-[11px] text-gray-soft">بدون نمره منفی: <span dir="ltr">{{ raw_percent }}%</span></span>
+      </div>
+      <div class="col-span-2 md:col-span-1 rounded-[14px] bg-natural-white border border-primary/25 p-3.5 flex flex-col justify-between">
+        <span class="text-xs text-gray-deep">تراز و ارزیابی کنکوری</span>
+        <div class="flex items-baseline justify-between mt-1">
+          <span class="text-2xl font-extrabold text-black">{{ taraz }}</span>
+          <span class="text-xs text-warning tracking-tight">
+            {% for i in "12345" %}{% if forloop.counter <= metrics.rating_stars %}★{% else %}☆{% endif %}{% endfor %}
+          </span>
+        </div>
+        <span class="text-[11px] font-semibold mt-0.5 {% if metrics.rating_color == 'success' %}text-success{% elif metrics.rating_color == 'warning' %}text-warning{% elif metrics.rating_color == 'error' %}text-error{% else %}text-primary{% endif %}">
+          {{ metrics.rating_label }}
+        </span>
+      </div>
+    </div>
+
+    {% if subject_breakdown %}
+    <div class="border-t border-black/5 pt-4 overflow-x-auto">
+      <h2 class="text-xs font-bold text-gray-deep mb-2.5">کارنامه کنکوری به تفکیک درس</h2>
+      <table class="w-full text-xs text-right">
+        <thead>
+          <tr class="border-b border-black/10 text-gray-soft">
+            <th class="py-2 px-2">درس</th>
+            <th class="py-2 px-2">کل</th>
+            <th class="py-2 px-2">درست</th>
+            <th class="py-2 px-2">غلط</th>
+            <th class="py-2 px-2">نزده</th>
+            <th class="py-2 px-2">درصد کنکوری</th>
+            <th class="py-2 px-2">تراز</th>
+            <th class="py-2 px-2">ارزیابی</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sb in subject_breakdown %}
+          <tr class="border-b border-black/5">
+            <td class="py-2 px-2 font-semibold text-black">{{ sb.name }}</td>
+            <td class="py-2 px-2">{{ sb.total }}</td>
+            <td class="py-2 px-2 text-success font-bold">{{ sb.correct }}</td>
+            <td class="py-2 px-2 text-error font-bold">{{ sb.wrong }}</td>
+            <td class="py-2 px-2 text-gray-deep">{{ sb.unanswered }}</td>
+            <td class="py-2 px-2 font-bold text-primary" dir="ltr">{{ sb.percent }}%</td>
+            <td class="py-2 px-2 font-bold text-black">{{ sb.taraz }}</td>
+            <td class="py-2 px-2">{{ sb.rating_label }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- Filter Tabs -->
+    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 text-xs">
+      <a href="?filter=all" class="px-3.5 py-1.5 rounded-[8px] {% if filter_mode == 'all' %}bg-primary text-white font-semibold{% else %}bg-natural-white text-gray-deep{% endif %}">همه ({{ total }})</a>
+      <a href="?filter=correct" class="px-3.5 py-1.5 rounded-[8px] {% if filter_mode == 'correct' %}bg-success text-white font-semibold{% else %}bg-natural-white text-gray-deep{% endif %}">درست ({{ correct }})</a>
+      <a href="?filter=wrong" class="px-3.5 py-1.5 rounded-[8px] {% if filter_mode == 'wrong' %}bg-error text-white font-semibold{% else %}bg-natural-white text-gray-deep{% endif %}">غلط ({{ wrong }})</a>
+      <a href="?filter=unanswered" class="px-3.5 py-1.5 rounded-[8px] {% if filter_mode == 'unanswered' %}bg-black text-white font-semibold{% else %}bg-natural-white text-gray-deep{% endif %}">نزده ({{ unanswered }})</a>
+    </div>
+  </div>
+
+  <!-- Questions List (matching pop4.html card structure) -->
+  <div class="flex flex-col gap-4">
+    {% for eq in exam_questions %}
+    <div class="bg-white rounded-[16px] p-4 md:p-5 border border-black/5 flex flex-col gap-4" x-data="{ showExp: false }">
+      <!-- Status Badge -->
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        {% if eq.selected_choice and eq.selected_choice.is_correct %}
+        <span class="bg-success/10 text-success border border-success/20 rounded-[4px] px-2.5 py-1 text-xs">شما این سوال رو درست پاسخ دادید</span>
+        {% elif eq.selected_choice %}
+        <span class="bg-error/10 text-error border border-error/20 rounded-[4px] px-2.5 py-1 text-xs">شما این سوال رو اشتباه پاسخ دادید</span>
+        {% else %}
+        <span class="bg-black/5 text-gray-deep border border-black/10 rounded-[4px] px-2.5 py-1 text-xs">بدون پاسخ (نزده)</span>
+        {% endif %}
+        <span class="text-xs text-gray-deep">جواب صحیح: گزینه <strong>{{ eq.question.correct_choice.order }}</strong></span>
+      </div>
+
+      <!-- Question Text -->
+      <div class="flex gap-2" {% if eq.question.is_ltr %}dir="ltr"{% endif %}>
+        <div class="font-sans h-[27px] min-w-[27px] px-1.5 shrink-0 bg-natural-white border border-black/10 rounded-full flex items-center justify-center text-xs">{{ eq.order }}</div>
+        <div class="flex-1 min-w-0 {% if eq.question.is_ltr %}font-georgia text-left{% endif %}">
+          <p class="text-[15px] text-black whitespace-pre-line">{{ eq.question.text|qtext }}</p>
+        </div>
+      </div>
+
+      <!-- Choices -->
+      <div class="flex flex-col gap-2">
+        {% for choice in eq.question.choices.all %}
+        <div {% if eq.question.is_ltr %}dir="ltr"{% endif %}
+             class="flex items-center gap-2.5 px-3 py-2 rounded-[12px] border
+             {% if choice.is_correct %}bg-success/10 border-success/20
+             {% elif eq.selected_choice_id == choice.id and not choice.is_correct %}bg-error/10 border-error/20
+             {% else %}bg-white border-black/5{% endif %}">
+          <div class="size-[24px] shrink-0 rounded-full border flex items-center justify-center text-xs font-sans
+               {% if choice.is_correct %}bg-success text-white border-success
+               {% elif eq.selected_choice_id == choice.id and not choice.is_correct %}bg-error text-white border-error
+               {% else %}bg-natural-white text-black border-black/10{% endif %}">
+            {{ choice.order }}
+          </div>
+          <span class="text-sm text-black math-text {% if eq.question.is_ltr %}font-georgia text-left{% endif %}">{{ choice.text|qtext }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Explanation Expander -->
+      <div>
+        <button type="button" @click="showExp = !showExp"
+                class="w-full bg-success/10 border border-black/5 flex items-center justify-center gap-2 rounded-[8px] py-2 text-success text-xs font-medium cursor-pointer">
+          <span>دیدن پاسخ تشریحی</span>
+        </button>
+        <div x-show="showExp" x-cloak class="mt-2 p-3 rounded-[10px] bg-natural-white border border-black/5 text-xs leading-6 text-black math-text">
+          {{ eq.question.explanation|default:"پاسخ تشریحی ثبت نشده است."|qtext }}
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="border-t border-black/5 pt-3 flex flex-wrap items-center gap-5 text-xs">
+        <button type="button" @click="statsOpen=true" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📊 آمار این سوال</button>
+        <button type="button" @click="toggleBookmark({{ eq.question.id }})"
+                class="flex items-center gap-1.5 cursor-pointer"
+                :class="bookmarked[{{ eq.question.id }}] ? 'text-error font-semibold' : 'text-black hover:text-primary'">
+          ♥ سوال منتخب
+        </button>
+        <button type="button" @click="openNote({{ eq.id }}, `{{ eq.note|escapejs }}`)" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📝 یادداشت</button>
+        <button type="button" @click="openReport({{ eq.question.id }})" class="flex items-center gap-1.5 text-black hover:text-error cursor-pointer">⚠ گزارش مشکل</button>
+        <button type="button" @click="copyText(`{{ eq.question.text|escapejs }}`)" class="flex items-center gap-1.5 text-black hover:text-primary cursor-pointer">📋 کپی سوال</button>
+      </div>
+
+      <!-- Tag Badges -->
+      <div class="border-t border-black/5 pt-3 flex items-center gap-1.5 flex-wrap">
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">نوع: {{ eq.question.get_question_type_display }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">مقطع: {{ eq.question.degree }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">رشته: {{ eq.question.field }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">درس: {{ eq.question.chapter.subject.name }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">فصل: {{ eq.question.chapter.name }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">بازه تالیف: {{ eq.question.author_year }}</span>
+        <span class="bg-primary/10 text-primary rounded-[4px] px-2.5 py-1 text-[11px]">سطح: {{ eq.question.get_difficulty_display }}</span>
+      </div>
+    </div>
+    {% empty %}
+    <div class="bg-white rounded-[16px] p-10 text-center border border-black/5 text-sm text-gray-soft">
+      سوالی در این دسته یافت نشد.
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Shared Modals -->
+  <div x-show="statsOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="statsOpen=false" class="bg-white rounded-lg p-6 w-full max-w-sm shadow-lg text-center flex flex-col gap-3">
+      <h3 class="font-bold text-base">آمار این سوال</h3>
+      <p class="text-xs text-gray-deep">درصد پاسخ صحیح کاربران: <strong class="text-success">۶۸٪</strong></p>
+      <button type="button" @click="statsOpen=false" class="h-10 rounded-md bg-primary text-white text-xs cursor-pointer">بستن</button>
+    </div>
+  </div>
+
+  <div x-show="noteModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="noteModal.open=false" class="bg-white rounded-lg p-6 w-full max-w-md shadow-lg flex flex-col gap-3">
+      <h3 class="font-bold text-base">یادداشت سوال</h3>
+      <textarea x-model="noteModal.text" rows="4" class="w-full rounded-md border border-black/10 p-2 text-sm"></textarea>
+      <button type="button" @click="saveNote()" class="h-10 rounded-md bg-primary text-white text-xs cursor-pointer">ذخیره</button>
+    </div>
+  </div>
+
+  <div x-show="reportModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div @click.away="reportModal.open=false" class="bg-white rounded-lg p-6 w-full max-w-md shadow-lg flex flex-col gap-3">
+      <h3 class="font-bold text-base">گزارش مشکل سوال</h3>
+      <textarea x-model="reportModal.reason" rows="3" class="w-full rounded-md border border-black/10 p-2 text-sm"></textarea>
+      <button type="button" @click="submitReport()" class="h-10 rounded-md bg-error text-white text-xs cursor-pointer">ارسال گزارش</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function analysisApp() {
+  return {
+    bookmarked: { {% for eq in exam_questions %}{{ eq.question.id }}: {% if eq.question.id in bookmarked_ids %}true{% else %}false{% endif %},{% endfor %} },
+    statsOpen: false,
+    noteModal: { open: false, eqId: null, text: '' },
+    reportModal: { open: false, qId: null, reason: '' },
+    async toggleBookmark(qId) {
+      const res = await fetch('{% url "bookmarks:toggle" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: qId })
+      });
+      if (res.ok) { const d = await res.json(); this.bookmarked[qId] = d.bookmarked; }
+    },
+    openNote(eqId, text) { this.noteModal = { open: true, eqId, text }; },
+    async saveNote() {
+      await fetch('{% url "exams:save_answer" exam.id %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ eq_id: this.noteModal.eqId, note: this.noteModal.text })
+      });
+      this.noteModal.open = false;
+    },
+    openReport(qId) { this.reportModal = { open: true, qId, reason: '' }; },
+    async submitReport() {
+      await fetch('{% url "catalog:report_question" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ question_id: this.reportModal.qId, reason: this.reportModal.reason })
+      });
+      this.reportModal.open = false;
+      alert('گزارش ثبت شد.');
+    },
+    copyText(t) {
+      navigator.clipboard?.writeText(t);
+      alert('متن سوال کپی شد.');
+    }
+  }
+}
+</script>
+{% endblock %}

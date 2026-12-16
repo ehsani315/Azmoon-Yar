@@ -1,0 +1,116 @@
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/static/fonts/Vazirmatn.woff2') format('woff2-variations'),
+       url('/static/fonts/Vazirmatn.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg-page: #F3F4F6;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFC;
+  --bg-hover: #F1F5F9;
+  --bg-input: #FFFFFF;
+  --text-main: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+}
+
+html.dark {
+  --bg-page: #09090B;
+  --bg-sidebar: #000000;
+  --bg-card: #121212;
+  --bg-elevated: #18181B;
+  --bg-hover: #242428;
+  --bg-input: #1E1E22;
+  --text-main: #FFFFFF;
+  --text-secondary: #B3B3B3;
+  --text-muted: #72727A;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+}
+
+body {
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  background-color: var(--bg-page) !important;
+  color: var(--text-main) !important;
+}
+
+aside.app-sidebar {
+  background-color: var(--bg-sidebar) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark .bg-white { background-color: var(--bg-card) !important; }
+html.dark .bg-natural-white { background-color: var(--bg-elevated) !important; }
+html.dark .text-black,
+html.dark .text-neutral-11 { color: var(--text-main) !important; }
+html.dark .text-gray-deep { color: var(--text-secondary) !important; }
+html.dark .text-gray-soft { color: var(--text-muted) !important; }
+html.dark .border-black\/5 { border-color: var(--border-subtle) !important; }
+html.dark .border-black\/10 { border-color: var(--border-strong) !important; }
+html.dark .hover\:bg-natural-white:hover { background-color: var(--bg-hover) !important; }
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: var(--bg-input) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-strong) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: var(--text-muted) !important;
+}
+
+/* Spotify-style dark text on vibrant emerald primary buttons */
+.bg-primary.text-white {
+  color: #041308 !important;
+  font-weight: 700 !important;
+}
+.bg-primary.text-white:hover {
+  background-color: #1ED760 !important;
+}
+
+.spotify-card {
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+html.dark .spotify-card:hover {
+  background-color: #1A1A1E !important;
+}
+
+.border-1 { border-width: 1px; }
+.border-t-1 { border-top-width: 1px; }
+.border-b-1 { border-bottom-width: 1px; }
+.font-georgia { font-family: Georgia, 'Times New Roman', serif; }
+.question-content-ltr { direction: ltr; text-align: left; }
+[x-cloak] { display: none !important; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(29, 185, 84, 0.5); }
+
+/* ---- Math (KaTeX) inside Persian RTL content ---- */
+.katex { direction: ltr; unicode-bidi: isolate; font-size: 1.05em; }
+.katex-display { margin: 0.45em 0; overflow-x: auto; overflow-y: hidden; padding: 1px 0; font-size: 1em; }
+.katex-display > .katex { font-size: 1.08em; }
+.katex-error { direction: ltr; white-space: pre-wrap; font-size: 0.95em; }
+.math-text { white-space: pre-line; }
+.math-text .katex, .katex-display { white-space: normal; }
+.q-inline-img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  margin: 10px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: #fff;
+}

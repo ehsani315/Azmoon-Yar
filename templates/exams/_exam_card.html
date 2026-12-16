@@ -1,0 +1,67 @@
+{% load jalali_tags %}
+<div class="bg-natural-white rounded-[16px] p-4 border border-black/5 flex flex-col justify-between gap-3 hover:border-primary/30 transition"
+     x-data="{ flagged: {{ exam.is_flagged|yesno:'true,false' }} }">
+  <div class="flex items-start justify-between gap-2">
+    <div class="flex flex-col gap-1 min-w-0">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[11px] px-2 py-0.5 rounded-[4px] font-medium
+          {% if exam.status == 'completed' %}bg-success/10 text-success
+          {% elif exam.status == 'half_finished' %}bg-warning/10 text-warning
+          {% elif exam.status == 'in_progress' %}bg-primary/10 text-primary
+          {% else %}bg-black/5 text-gray-deep{% endif %}">
+          {{ exam.get_status_display }}
+        </span>
+        <span class="text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded-[4px]">{{ exam.get_exam_type_display }}</span>
+      </div>
+      <h3 class="font-bold text-[15px] text-black truncate mt-1">{{ exam.title }}</h3>
+      <p class="text-xs text-gray-deep truncate">{{ exam.subjects_display }}</p>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      {% if show_folder_btn %}
+      <button type="button"
+              @click="$dispatch('open-folder-modal', { examId: {{ exam.id }}, examTitle: '{{ exam.title|escapejs }}', folderIds: [{% for f in exam.folders.all %}{{ f.id }}{% if not forloop.last %},{% endif %}{% endfor %}] })"
+              class="size-8 rounded-[10px] border border-black/5 bg-white flex items-center justify-center cursor-pointer text-gray-soft hover:text-primary hover:border-primary/30 transition"
+              title="افزودن به فولدر">
+        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+      </button>
+      {% endif %}
+      <button type="button"
+              @click="fetch('{% url 'exams:toggle_flag' exam.id %}', {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'}}).then(r=>r.json()).then(d=>{flagged=d.is_flagged})"
+              class="size-8 rounded-[10px] border border-black/5 bg-white flex items-center justify-center cursor-pointer transition"
+              :class="flagged ? 'text-warning border-warning/30' : 'text-gray-soft hover:text-warning'"
+              title="علامت‌گذاری">
+        <svg class="size-4" :fill="flagged ? 'currentColor' : 'none'" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-1.5 text-xs text-gray-deep">
+    <div class="flex items-center justify-between">
+      <span>تعداد سوال: <strong class="text-black">{{ exam.question_count }}</strong></span>
+      <span>پیشرفت: <strong class="text-black">{{ exam.progress_percent }}٪</strong></span>
+    </div>
+    <div class="w-full h-1.5 rounded-full bg-black/5 overflow-hidden">
+      <div class="h-full bg-primary rounded-full" style="width: {{ exam.progress_percent }}%"></div>
+    </div>
+    <div class="flex items-center justify-between text-[11px] text-gray-soft mt-1">
+      <span>تاریخ: {{ exam.created_at|jalali_date }}</span>
+      <span>زمان: {{ exam.elapsed_seconds|duration_fmt }}</span>
+    </div>
+  </div>
+
+  <div class="pt-1 flex items-center gap-2">
+    {% if exam.status == 'completed' %}
+    <a href="{% url 'exams:analysis' exam.id %}" class="flex-1 h-[38px] rounded-[8px] bg-success/10 text-success border border-success/20 flex items-center justify-center text-xs font-semibold hover:bg-success hover:text-white transition">
+      مشاهده تحلیل آزمون
+    </a>
+    {% elif exam.exam_type == 'question_by_question' %}
+    <a href="{% url 'exams:take_q' exam.id %}" class="flex-1 h-[38px] rounded-[8px] bg-primary text-white flex items-center justify-center text-xs font-semibold hover:bg-primary/90 transition">
+      {% if exam.status == 'not_started' %}ورود به آزمون{% else %}ادامه آزمون{% endif %}
+    </a>
+    {% else %}
+    <a href="{% url 'exams:take' exam.id %}" class="flex-1 h-[38px] rounded-[8px] bg-primary text-white flex items-center justify-center text-xs font-semibold hover:bg-primary/90 transition">
+      {% if exam.status == 'not_started' %}ورود به آزمون{% else %}ادامه آزمون{% endif %}
+    </a>
+    {% endif %}
+  </div>
+</div>
